@@ -19,12 +19,12 @@ const (
 
 	getUserByIDQuery = `
 		SELECT id, name, line1, line2, line3, town, county, postcode, phone_number, email, password_hash, created_at, updated_at
-		FROM users WHERE id = $1
+		FROM users WHERE id = $1 AND deleted = FALSE
 	`
 
 	getUserByEmailQuery = `
 		SELECT id, name, line1, line2, line3, town, county, postcode, phone_number, email, password_hash, created_at, updated_at
-		FROM users WHERE email = $1
+		FROM users WHERE email = $1 AND deleted = FALSE
 	`
 
 	updateUserQuery = `
@@ -35,11 +35,11 @@ const (
 	`
 
 	checkUserAccountsQuery = `
-		SELECT COUNT(*) FROM accounts WHERE user_id = $1
+		SELECT COUNT(*) FROM accounts WHERE user_id = $1 AND deleted = FALSE
 	`
 
 	deleteUserQuery = `
-		DELETE FROM users WHERE id = $1
+		UPDATE users SET deleted = TRUE WHERE id = $1 AND deleted = FALSE
 	`
 
 	createAccountQuery = `
@@ -49,13 +49,13 @@ const (
 
 	getAccountsByUserIDQuery = `
 		SELECT account_number, sort_code, name, account_type, balance, currency, created_at, updated_at
-		FROM accounts WHERE user_id = $1
+		FROM accounts WHERE user_id = $1 AND deleted = FALSE
 		ORDER BY created_at DESC
 	`
 
 	getAccountByNumberQuery = `
 		SELECT account_number, user_id, sort_code, name, account_type, balance, currency, created_at, updated_at
-		FROM accounts WHERE account_number = $1
+		FROM accounts WHERE account_number = $1 AND deleted = FALSE
 	`
 
 	updateAccountQuery = `
@@ -64,7 +64,7 @@ const (
 	`
 
 	deleteAccountQuery = `
-		DELETE FROM accounts WHERE account_number = $1
+		UPDATE accounts SET deleted = TRUE WHERE account_number = $1 AND deleted = FALSE
 	`
 
 	updateAccountBalanceQuery = `
@@ -355,6 +355,10 @@ func (db *DB) CreateTransaction(ctx context.Context, userID, accountNumber strin
 
 	if account.UserID != userID {
 		return nil, fmt.Errorf("forbidden: account does not belong to user")
+	}
+
+	if req.Currency != account.Currency {
+		return nil, fmt.Errorf("currency mismatch")
 	}
 
 	if req.Type == "withdrawal" && account.Balance < req.Amount {

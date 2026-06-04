@@ -52,6 +52,10 @@ func (h *Handler) CreateTransaction(w http.ResponseWriter, r *http.Request, user
 
 	transaction, err := h.DB.CreateTransaction(r.Context(), userID, accountNumber, &req)
 	if err != nil {
+		if err.Error() == "currency mismatch" {
+			JSONBadRequest(w, NewBadRequestError("currency", "Transaction currency must match account currency"))
+			return
+		}
 		if err.Error() == "insufficient funds" {
 			JSONError(w, http.StatusUnprocessableEntity, "Insufficient funds to process transaction")
 			return

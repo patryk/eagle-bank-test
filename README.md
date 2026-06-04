@@ -14,12 +14,12 @@ A Go-based REST API for Eagle Bank, following the provided OpenAPI specification
 ### Notable Architecture Choices
 
 - **Flat internal structure**: Handlers directly call DB query helpers, avoiding heavy service/repository layers for a focused test exercise.
+- **Store interface**: `internal/store.go` defines a `Store` interface for all database operations, making handlers fully testable via hand-rolled mocks.
 - **SQL query constants**: All SQL is extracted into `const` blocks in `internal/db.go` rather than being intermixed with application logic.
 - **Standard library routing**: Uses Go 1.22's native `http.ServeMux` with path values — no external router dependency.
 - **Soft deletes**: Users and accounts use a `deleted` boolean column. `DELETE` endpoints perform `UPDATE ... SET deleted = TRUE`. All `SELECT` queries filter by `deleted = FALSE`.
-- **Transaction protection**: A PostgreSQL trigger prevents `DELETE` operations on the `transactions` table at the database level.
+- **Transaction protection**: PostgreSQL triggers prevent `DELETE` operations on `users`, `accounts`, and `transactions` at the database level.
 - **Currency enforcement**: Account currency is immutable after creation. All transactions must match the account's currency.
-- **Immutability checks**: Account currency cannot be changed after creation (enforced by the `UpdateAccount` method, which only updates `name` and `account_type`).
 
 ## Prerequisites
 
@@ -59,7 +59,42 @@ The server will:
 | `PORT` | `8080` | HTTP server port |
 | `JWT_SECRET` | `your-secret-key-change-in-production` | JWT signing secret |
 
-## API Endpoints
+## Development & Testing
+
+### Unit Tests
+
+Unit tests use a hand-rolled `mockStore` implementing the `Store` interface. All HTTP handlers are tested without touching a real database:
+
+```bash
+go test ./internal/... -count=1
+```
+
+### Integration Tests
+
+Integration tests spin up a real PostgreSQL-backed server to verify the full end-to-end flow (user creation, login, accounts, transactions, soft deletes):
+
+```bash
+docker-compose up -d
+go test ./internal/... -tags=integration -count=1 -v
+```
+
+These require `docker-compose` running with PostgreSQL ready.
+
+### Mage Targets
+
+A `magefile.go` provides convenient build targets:
+
+| Target | Description |
+|--------|-------------|
+| `mage test` | Run unit tests (default target) |
+| `mage testintegration` | Run integration tests against real DB |
+| `mage up` | Start docker-compose, wait for Postgres, run migrations, start API |
+| `mage down` | Stop docker-compose services |
+| `mage clean` | Stop docker-compose and remove volumes |
+
+### GitHub Actions CI
+
+The `.github/workflows/ci.yml` runs both unit tests and integration tests against a Postgres service container on every push and PR to `main`.
 
 ### Authentication
 - `POST /v1/auth/login` — Authenticate and receive JWT
@@ -166,16 +201,25 @@ The initial migration creates:
 eagle-bank-test/
 ├── cmd/main/main.go              # Entry point
 ├── docker-compose.yml            # PostgreSQL container
+├── magefile.go                   # Mage build targets (test, up, down)
 ├── go.mod                        # Go module definition
+├── .github/workflows/
+│   └── ci.yml                    # GitHub Actions CI
 ├── internal/
 │   ├── auth.go                   # JWT & bcrypt helpers
+│   ├── auth_test.go              # Auth unit tests
 │   ├── config.go                 # Environment configuration
 │   ├── db.go                     # pgx DB helpers & SQL constants
 │   ├── handlers_auth.go          # Login handler
 │   ├── handlers_users.go         # User CRUD handlers
 │   ├── handlers_accounts.go      # Account CRUD handlers
 │   ├── handlers_transactions.go  # Transaction handlers
-│   └── models.go                 # Structs & validation helpers
+│   ├── handlers_test.go          # HTTP handler unit tests
+│   ├── helpers_test.go           # Mock store & test fixtures
+│   ├── integration_test.go       # Integration tests (build tag: integration)
+│   ├── models.go                 # Structs & validation helpers
+│   ├── models_test.go            # Model validation tests
+│   └── store.go                  # Store interface for testable handlers
 ├── migrations/
 │   └── 001_initial_schema.sql    # Database schema
 └── openapi.yaml                  # Updated API specification

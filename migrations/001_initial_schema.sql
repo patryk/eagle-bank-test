@@ -48,7 +48,7 @@ CREATE TABLE transactions (
 CREATE INDEX idx_accounts_user_id ON accounts(user_id);
 CREATE INDEX idx_transactions_account_number ON transactions(account_number);
 
--- Block DELETE statements on the transactions table
+-- Block DELETE statements on all tables
 CREATE OR REPLACE FUNCTION block_transaction_delete()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -61,6 +61,30 @@ BEFORE DELETE ON transactions
 FOR EACH ROW
 EXECUTE FUNCTION block_transaction_delete();
 
+CREATE OR REPLACE FUNCTION block_user_delete()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'Users cannot be deleted via SQL in Eagle Bank!';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_block_user_delete
+BEFORE DELETE ON users
+FOR EACH ROW
+EXECUTE FUNCTION block_user_delete();
+
+CREATE OR REPLACE FUNCTION block_account_delete()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'Accounts cannot be deleted via SQL in Eagle Bank!';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_block_account_delete
+BEFORE DELETE ON accounts
+FOR EACH ROW
+EXECUTE FUNCTION block_account_delete();
+
 -- +goose StatementEnd
 
 -- +goose Down
@@ -68,6 +92,10 @@ EXECUTE FUNCTION block_transaction_delete();
 
 DROP TRIGGER IF EXISTS trg_block_transaction_delete ON transactions;
 DROP FUNCTION IF EXISTS block_transaction_delete;
+DROP TRIGGER IF EXISTS trg_block_user_delete ON users;
+DROP FUNCTION IF EXISTS block_user_delete;
+DROP TRIGGER IF EXISTS trg_block_account_delete ON accounts;
+DROP FUNCTION IF EXISTS block_account_delete;
 DROP TABLE IF EXISTS transactions;
 DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS users;

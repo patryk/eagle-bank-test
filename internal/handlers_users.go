@@ -7,10 +7,10 @@ import (
 )
 
 type Handler struct {
-	DB *DB
+	DB Store
 }
 
-func NewHandler(db *DB) *Handler {
+func NewHandler(db Store) *Handler {
 	return &Handler{DB: db}
 }
 

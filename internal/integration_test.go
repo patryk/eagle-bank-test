@@ -304,3 +304,49 @@ func TestIntegrationSoftDelete(t *testing.T) {
 	}
 	resp.Body.Close()
 }
+
+func TestIntegrationTransactionImmutability(t *testing.T) {
+	srv := setupHandler(t)
+	defer srv.Close()
+
+	client := srv.Client()
+	base := srv.URL
+
+	// Create user
+	userBody := `{"name":"Imm","address":{"line1":"1","town":"T","county":"C","postcode":"P"},"phoneNumber":"+441234","email":"imm@test.com","password":"secret"}`
+	resp, _ := client.Post(base+"/v1/users", "application/json", bytes.NewReader([]byte(userBody)))
+	var user User
+	json.NewDecoder(resp.Body).Decode(&user)
+	resp.Body.Close()
+
+	// Create account
+	req, _ := http.NewRequest(http.MethodPost, base+"/v1/accounts", bytes.NewReader([]byte(`{"name":"Acc","accountType":"personal"}`)))
+	req.Header.Set("Authorization", authHeaderFor(user.ID))
+	req.Header.Set("Content-Type", "application/json")
+	resp, _ = client.Do(req)
+	var account Account
+	json.NewDecoder(resp.Body).Decode(&account)
+	resp.Body.Close()
+
+	// Create transaction
+	deposit := `{"amount":100,"currency":"GBP","type":"deposit","reference":"Immutable"}`
+	req, _ = http.NewRequest(http.MethodPost, base+"/v1/accounts/"+account.AccountNumber+"/transactions", bytes.NewReader([]byte(deposit)))
+	req.Header.Set("Authorization", authHeaderFor(user.ID))
+	req.Header.Set("Content-Type", "application/json")
+	resp, _ = client.Do(req)
+	var tx Transaction
+	json.NewDecoder(resp.Body).Decode(&tx)
+	resp.Body.Close()
+
+	// Direct SQL update should fail due to trigger
+	var tID string
+	err := testDB.pool.QueryRow(context.Background(), `SELECT id FROM transactions WHERE id = $1`, tx.ID).Scan(&tID)
+	if err != nil {
+		t.Fatal("transaction not found in db")
+	}
+
+	_, err = testDB.pool.Exec(context.Background(), `UPDATE transactions SET amount = 999 WHERE id = $1`, tID)
+	if err == nil {
+		t.Fatal("expected error updating transaction, but none occurred")
+	}
+}

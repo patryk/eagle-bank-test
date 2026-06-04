@@ -20,7 +20,7 @@ Go-based REST API for a fictional bank. Uses PostgreSQL, standard library HTTP r
 - **Standard library routing**: Go 1.22+ `http.ServeMux` with path parameters. No external router.
 - **SQL constants**: All queries in `const` blocks at the top of `internal/db.go`.
 - **Soft deletes**: `users` and `accounts` use `deleted` column. `UPDATE ... SET deleted = TRUE` instead of `DELETE`.
-- **Database triggers**: `BEFORE DELETE` triggers on `users`, `accounts`, and `transactions` prevent SQL-level deletion.
+- **Database triggers**: `BEFORE DELETE` triggers on `users`, `accounts`, and `transactions`, plus `BEFORE UPDATE` on `transactions`, prevent SQL-level mutation.
 - **Currency immutability**: Account currency never changes after creation. Transactions must match account currency.
 
 ## Working on the Code

@@ -18,7 +18,7 @@ A Go-based REST API for Eagle Bank, following the provided OpenAPI specification
 - **SQL query constants**: All SQL is extracted into `const` blocks in `internal/db.go` rather than being intermixed with application logic.
 - **Standard library routing**: Uses Go 1.22's native `http.ServeMux` with path values — no external router dependency.
 - **Soft deletes**: Users and accounts use a `deleted` boolean column. `DELETE` endpoints perform `UPDATE ... SET deleted = TRUE`. All `SELECT` queries filter by `deleted = FALSE`.
-- **Transaction protection**: PostgreSQL triggers prevent `DELETE` operations on `users`, `accounts`, and `transactions` at the database level.
+- **Transaction protection**: PostgreSQL triggers prevent `DELETE` operations on `users`, `accounts`, and `transactions`, and `UPDATE` on `transactions` at the database level.
 - **Currency enforcement**: Account currency is immutable after creation. All transactions must match the account's currency.
 
 ## Prerequisites

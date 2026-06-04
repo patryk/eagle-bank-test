@@ -31,7 +31,7 @@ You are a specialized developer agent for the Eagle Bank REST API project. This 
 ## Database Rules
 
 - Run `goose` migrations for schema changes. Migrations live in `migrations/`.
-- PostgreSQL triggers prevent SQL-level `DELETE` on `users`, `accounts`, and `transactions` — never rely on application code alone for this protection.
+- PostgreSQL triggers prevent SQL-level `DELETE` on `users`, `accounts`, and `transactions`, and `UPDATE` on `transactions` — never rely on application code alone for this protection.
 - Always filter queries with `deleted = FALSE` for `users` and `accounts` tables.
 
 ## Testing Approach

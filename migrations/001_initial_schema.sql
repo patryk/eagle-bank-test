@@ -48,7 +48,19 @@ CREATE TABLE transactions (
 CREATE INDEX idx_accounts_user_id ON accounts(user_id);
 CREATE INDEX idx_transactions_account_number ON transactions(account_number);
 
--- Block DELETE statements on all tables
+-- Block DELETE and UPDATE statements on the transactions table
+CREATE OR REPLACE FUNCTION block_transaction_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'Transactions cannot be modified via SQL in Eagle Bank!';
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_block_transaction_update
+BEFORE UPDATE ON transactions
+FOR EACH ROW
+EXECUTE FUNCTION block_transaction_update();
+
 CREATE OR REPLACE FUNCTION block_transaction_delete()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -90,6 +102,8 @@ EXECUTE FUNCTION block_account_delete();
 -- +goose Down
 -- +goose StatementBegin
 
+DROP TRIGGER IF EXISTS trg_block_transaction_update ON transactions;
+DROP FUNCTION IF EXISTS block_transaction_update;
 DROP TRIGGER IF EXISTS trg_block_transaction_delete ON transactions;
 DROP FUNCTION IF EXISTS block_transaction_delete;
 DROP TRIGGER IF EXISTS trg_block_user_delete ON users;
